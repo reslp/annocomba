@@ -1,4 +1,6 @@
 rule setup_braker:
+	input:
+		"bin/braker.annocomba.pl"
 	output:	
 		"bin/BRAKER/setup.ok"
 	singularity:

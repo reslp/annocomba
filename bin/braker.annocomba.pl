@@ -19,7 +19,7 @@
 ### ######
 ### this version contains minor modifications compared applied to the version 3.0.8 shipping in
 ### docker://teambraker/braker3:v3.1.1
-### singularity exec -B /cl_tmp/hahn/ docker://teambraker/braker3:v3.1.1 diff /opt/BRAKER/scripts/braker.pl bin/braker.pl
+### singularity exec -B /cl_tmp/hahn/ docker://teambraker/braker3:v3.1.1 diff /opt/BRAKER/scripts/braker.annocomba.pl bin/braker.pl
 ### ######
 
 ####################################################################################################
@@ -4511,6 +4511,12 @@ sub make_bam_file {
         # add BAM to @bam
         if (-e "$map_dir/$_.bam") {
             push @bam, "$map_dir/$_.bam";
+            $cmdString = "rm $map_dir/$_.sam";
+            system("$cmdString") == 0
+                or clean_abort("$AUGUSTUS_CONFIG_PATH/species/$species",
+                $useexisting, "ERROR in file " . __FILE__ ." at line "
+                . __LINE__ ."\nFailed to execute: $cmdString!\n");
+            
         } else {
             clean_abort("$AUGUSTUS_CONFIG_PATH/species/$species",
                 $useexisting, "ERROR in file " . __FILE__ ." at line "
