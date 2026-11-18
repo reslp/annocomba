@@ -19,7 +19,7 @@ if [ ! -x "$PIXI" ]; then
 fi
 
 exec "$PIXI" run --manifest-path "$SCRIPT_DIR/.dependencies/pixi.toml" python3 "$0" "$@"
-":" """
+":"""
 import sys, os, io
 sys.path.insert(0, os.getcwd()+"/bin")
 
@@ -227,6 +227,7 @@ if args.command == "setup":
 	setup_parser.add_argument("--all", action="store_true", dest="all", default=False)
 	setup_parser.add_argument("--maker", action="store_true", dest="maker", default=False)
 	setup_parser.add_argument("--funannotate", action="store_true", dest="funannotate", default=False)
+	setup_parser.add_argument("--braker", action="store_true", dest="braker", default=False)
 	setup_parser.add_argument("--eggnog", action="store_true", dest="eggnog", default=False)
 	setup_parser.add_argument("--genemark", action="store_true", dest="genemark", default=False)
 	setup_parser.add_argument("--signalp", action="store_true", dest="signalp", default=False)
@@ -254,6 +255,9 @@ if args.command == "setup":
 				print(now(), "Specified MAKER tarball:", config_entries["maker_tarball"], "does not exist. Please check your", setup_args.configf, "file.")
 				sys.exit(0)
 		cmd.append("setup_maker")
+	if setup_args.braker or setup_args.all:
+		print(now(),"Preparing setup of BRAKER")
+		cmd.append("setup_braker")
 	if setup_args.eggnog or setup_args.all:
 		print(now(),"Preparing setup of Eggnog DB")
 		if not setup_args.dry:

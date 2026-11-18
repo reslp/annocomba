@@ -48,6 +48,7 @@ Usage: annocomba setup <arguments>
 Arguments:
 	--maker			Will setup MAKER and all dependencies
 	--funannotate		Will setup Funannotate and download all databases
+	--braker		Will setup BRAKER and all dependencies
 	--eggnog		Will setup Eggnog DB
 	--interproscan		Will setup Interproscan
 	--signalp		Will setup SignalP

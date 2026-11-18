@@ -2,6 +2,7 @@
 
 include: "setup_maker.smk"
 include: "setup_funannotate.smk"
+include: "setup_braker.smk"
 include: "setup_eggnog.smk"
 include: "setup_genemark.smk"
 include: "setup_signalp.smk"
