@@ -3,6 +3,7 @@ data/external/
 !data/external/.gitkeep
 data/database/
 !data/database/.gitkeep
+databases/
 data/assemblies/
 !data/assemblies/.gitkeep
 data/protein_evidence/
