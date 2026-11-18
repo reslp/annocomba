@@ -9,6 +9,8 @@ data/protein_evidence/
 !data/protein_evidence/.gitkeep
 data/transcripts/
 !data/transcripts/.gitkeep
+data/rnaseq/
+!data/rnaseq/.gitkeep
 .DS_Store
 results/
 log/
@@ -31,6 +33,7 @@ test.txt
 bin/maker
 bin/RepeatMasker
 bin/Genemark
+bin/BRAKER
 .mountpoints
 data/config
 data/funannotate_database/
