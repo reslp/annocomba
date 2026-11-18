@@ -21,11 +21,21 @@ braker_prot_rna:
    mem: 94G
    hint: multithread
    time: "72:00:00"
+targz_braker_prot_rna:
+   job-name: targzbpr
+   mem: 10G
+   hint: multithread
+   time: "10:00:00"
 braker_protein:
    job-name: braprotein
    mem: 94G
    hint: multithread
    time: "72:00:00"
+targz_braker_prot_rna:
+   job-name: targzbp
+   mem: 10G
+   hint: multithread
+   time: "10:00:00"
 funannotate_clean:
    job-name: funclean 
    mem: 32G
@@ -128,7 +138,7 @@ cegma:
 repeatmodeler:
    job-name: repmod
    hint: multithread
-   mem: 20G
+   mem: 100G
    time: "20-00:00:00"
 repeatmasker_denovo:
    job-name: repmad
