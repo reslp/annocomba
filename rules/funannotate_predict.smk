@@ -290,17 +290,13 @@ rule funannotate_predict_post_braker:
 
 		## add some echos to know what is going on
 		other_gff="--other_gff"
-		if [[ -f "{input.braker_protein}" ]]; then
+		if [[ -f "{params.wd}/{input.braker_protein}" ]]; then
 			echo "BRAKER GFF detected at {params.wd}/{input.braker_protein} - Will use in funannotate predict"
 			other_gff=$other_gff" {params.wd}/{input.braker_protein}:{params.braker_weight}"
 		fi
-		if [[ -f "{input.braker_protrna}" ]]; then
+		if [[ -f "{params.wd}/{input.braker_protrna}" ]]; then
 			echo "BRAKER GFF detected at {params.wd}/{input.braker_protrna} - Will use in funannotate predict"
 			other_gff=$other_gff" {params.wd}/{input.braker_protrna}:{params.braker_weight}"
-		fi
-		if [[ -f "{params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff" ]]; then
-			echo "MAKER GFF detected at {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff - Will use in funannotate predict"
-			other_gff=$other_gff" {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff:{params.braker_weight}"
 		fi
 		if [[ -f "{params.wd}/{input.vipsania}" ]]; then
 			echo "[$(date)]\tVipsania predictions will be considered"
