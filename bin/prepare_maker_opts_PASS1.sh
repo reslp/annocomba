@@ -54,7 +54,7 @@ then
 
 	#if repeatmasker gff is passed to maker then the built in RepeatMasker run is skipped
 	echo "I assume you don't want to run Repeatmasker again in Maker and switch it off"
-	sed -i "s?^model_org=all?model_org= " maker_opts.ctl
+	sed -i "s?^model_org=all?model_org= ?" maker_opts.ctl
 fi
 
 if [ ! -z "$alt_est" ]
