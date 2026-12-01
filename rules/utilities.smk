@@ -46,13 +46,19 @@ def targets_for_funannotate_post(sample_list):
 	print(file_list)
 	return file_list
 
-def decide_funannotate_post_braker_input(wildcards):
+def fetch_funannotate_post_braker_protrna(wildcards):
 	if "protein+RNA" in config["braker"]["workflow_version"] and len(sample_data.loc[wildcards.sample, ["rnaseq_sets_ids"]].values[0]) and len(sample_data.loc[wildcards.sample, ["rnaseq_sets_dir"]].values[0]):
 		print("Running funannotate post braker 'protein+RNA'")
-		return ["results/"+wildcards.sample+"/BRAKER-PROT-RNA/braker.gff3", "results/"+wildcards.sample+"/BRAKER-PROT-RNA/species.tar.gz"]
-	elif "protein" in config["braker"]["workflow_version"]:
+		return "results/"+wildcards.sample+"/BRAKER-PROT-RNA/braker.gff3"
+#		return ["results/"+wildcards.sample+"/BRAKER-PROT-RNA/braker.gff3", "results/"+wildcards.sample+"/BRAKER-PROT-RNA/species.tar.gz"]
+	else:
+		return []
+def fetch_funannotate_post_braker_protein(wildcards):
+	if "protein" in config["braker"]["workflow_version"]:
 		print("Running funannotate post braker 'protein'")
-		return ["results/"+wildcards.sample+"/BRAKER-PROTEIN/braker.gff3", "results/"+wildcards.sample+"/BRAKER-PROTEIN/species.tar.gz"]
+		return "results/"+wildcards.sample+"/BRAKER-PROTEIN/braker.gff3"
+	else:
+		return []
 			
 
 def targets_for_braker(samples):
@@ -70,7 +76,7 @@ def targets_for_braker(samples):
 	if "protein" in config["braker"]["workflow_version"]:
 		for s in sample_list:
 #			file_list.append("results/"+s+"/BRAKER-PROTEIN/braker.ok")
-			file_list.append("checkpoints/"+s+"/BRAKER-PROTEIN_targz.done")
+			file_list.append("results/"+s+"/BRAKER-PROTEIN/BRAKER-PROTEIN_targz.done")
 			
 	if "protein+RNA" in config["braker"]["workflow_version"]:
 		data = sample_data.dropna(subset=['rnaseq_sets_dir', 'rnaseq_sets_ids'])
@@ -78,7 +84,7 @@ def targets_for_braker(samples):
 		for s in data.index.tolist():
 			if s in sample_list:
 #				file_list.append("results/"+s+"/BRAKER-PROT-RNA/braker.ok")
-				file_list.append("checkpoints/"+s+"/BRAKER-PROT-RNA_targz.done")
+				file_list.append("results/"+s+"/BRAKER-PROT-RNA/BRAKER-PROT-RNA_targz.done")
 
 	return file_list
 
@@ -139,6 +145,55 @@ def get_rnaseq_id(wildcards):
 
 def get_rnaseq_dir(wildcards):
 	return sample_data.loc[wildcards.sample, ["rnaseq_sets_dir"]].to_list()
+
+def trigger_hisat2(wildcards):
+	filepath = sample_data.loc[wildcards.sample, ["rnaseq_sets_dir"]].to_list()
+	prefix = sample_data.loc[wildcards.sample, ["rnaseq_sets_ids"]].to_list()
+	file1 = filepath[0]+"/"+prefix[0]+"_1.fastq.gz"
+	file2 = filepath[0]+"/"+prefix[0]+"_2.fastq.gz"
+	# print("FILEPATH = ", file1)
+	if os.path.exists(file1) and os.path.exists(file2):
+		print("RNA-SEQ DATACHECK: Found RNAseq data")
+		return "results/"+wildcards.sample+"/RNAseq_mapping/"+wildcards.sample+".bam"
+	else:
+		print("RNA-SEQ DATACHECK: Did not find any RNA-seq data")
+		return []
+
+def trigger_bam2hints(wildcards):
+	if config["augustus"]["hints_from"] == "bam":
+		filepath = sample_data.loc[wildcards.sample, ["rnaseq_sets_dir"]].to_list()
+		prefix = sample_data.loc[wildcards.sample, ["rnaseq_sets_ids"]].to_list()
+		file1 = filepath[0]+"/"+prefix[0]+"_1.fastq.gz"
+		file2 = filepath[0]+"/"+prefix[0]+"_2.fastq.gz"
+		# print("FILEPATH = ", file1)
+		if os.path.exists(file1) and os.path.exists(file2):
+			return "results/"+wildcards.sample+"/RNAseq_mapping/"+wildcards.sample+".hints_bam.gff"
+		else:
+			return []
+	
+def trigger_vipsania(wildcards):
+	if config["abinitio"]["vipsania"]["include"]: 
+		print("vipsania ab-initio prediction switched on")
+		return "results/"+wildcards.sample+"/VIPASANIA/"+wildcards.sample+".vipsania."+config["abinitio"]["vipsania"]["model"]+".gff3"
+	else:
+		print("vipsania ab-initio prediction switched off")
+		return []
+
+def trigger_tiberius(wildcards):
+	if config["abinitio"]["tiberius"]["include"]:
+		print("tiberius ab-initio prediction switched on")
+		return "results/"+wildcards.sample+"/TIBERIUS/"+wildcards.sample+".tiberius."+config["abinitio"]["tiberius"]["model"]+".gff3"
+	else:
+		print("tiberius ab-initio prediction switched off")
+		return []
+
+def trigger_helixer(wildcards):
+	if config["abinitio"]["helixer"]["include"]: 
+		print("helixer ab-initio prediction switched on")
+		return "results/"+wildcards.sample+"/HELIXER/"+wildcards.sample+".helixer."+config["abinitio"]["helixer"]["model"]+".gff3"
+	else:
+		print("helixer ab-initio prediction switched off")
+		return []
 
 def get_all_samples(wildcards):
 	sam = sample_data["contig_prefix"].tolist()
