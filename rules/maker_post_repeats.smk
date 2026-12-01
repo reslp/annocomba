@@ -89,13 +89,13 @@ if path.exists("bin/Genemark/gm_key"):
 			if [[ ! -d results/{params.prefix}/GENEMARK ]]
 			then
 				mkdir results/{params.prefix}/GENEMARK
-			else
-				if [ "$(ls -1 results/{params.prefix}/GENEMARK/ | wc -l)" -gt 0 ]
-				then
-				echo -e "\\n$(date)\tCleaning up remnants of previous run first" 1> {log.stdout} 2> {log.stderr}
-					rm -rf results/{params.prefix}/GENEMARK
-					mkdir results/{params.prefix}/GENEMARK
-				fi
+			#else
+			#	if [ "$(ls -1 results/{params.prefix}/GENEMARK/ | wc -l)" -gt 0 ]
+			#	then
+			#	echo -e "\\n$(date)\tCleaning up remnants of previous run first" 1> {log.stdout} 2> {log.stderr}
+			#		rm -rf results/{params.prefix}/GENEMARK
+			#		mkdir results/{params.prefix}/GENEMARK
+			#	fi
 			fi
 			cd results/{params.prefix}/GENEMARK
 
@@ -366,6 +366,7 @@ rule train_augustus_maker:
 	input:
 		busco_ok = trigger_busco,
 		fasta = trigger_repeatmasking,
+		hints = trigger_bam2hints,
 		maker_proteins = rules.merge_MAKER_PASS1.output.proteins
 	params:
 		prefix = "{sample}",
@@ -373,6 +374,7 @@ rule train_augustus_maker:
 		script = "bin/augustus.PASS2.sh",
 		aed = "{aed}",
 		transcripts = get_transcripts_path, 
+		wd = os.getcwd(),
 		extra_params = config['augustus']['train_augustus_options'] 
 	threads: config["threads"]["train_augustus_maker"]
 	singularity:
@@ -409,6 +411,7 @@ rule train_augustus_maker:
 		mkdir tmp.{params.aed}
 		cp -rf /usr/share/augustus/config tmp.{params.aed}/config
 
+		#this is obsolet efor now because we use RNAseq data
 		est="{params.transcripts[ests]}"
 		if [ ! -z "$est" ]
 		then
@@ -430,8 +433,9 @@ rule train_augustus_maker:
 		{params.aed} \
 		$(pwd)/tmp.{params.aed}/config \
 		$training_params \
-		cdna.{params.aed}.fasta \
+		{params.wd}/{input.hints} \
 		'{params.extra_params}' \
+		{params.wd}/bin/augustus/scripts/autoAug.pl \
 		1> $basedir/{log.stdout} 2> $basedir/{log.stderr}
 
 		retVal=$?

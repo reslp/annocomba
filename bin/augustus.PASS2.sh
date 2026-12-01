@@ -7,8 +7,9 @@ proteins=$4
 aed=$5
 local_config=$6
 training_params=$7
-cdna=$8
-extra_parameters=$9
+extra_parameters=$8
+hints=$9
+script=${10}
 
 AUGUSTUS_CONFIG_PATH=$local_config
 
@@ -53,19 +54,27 @@ perl -ne 'chomp; if ($. == 1){$AED = $_}else{$h=$_; $s=<>; @a=split(" "); $a[2] 
 fi
 
 cmd="autoAug.pl"
+if [ ! -z $script ]
+then
+	echo -e "[$(date)]\tUsing local autoAug.pl version: $script"
+	cmd="$script"
+fi
 if [ ! "$extra_parameters" == "None" ]
 then
 	echo -e "[$(date)]\tnon-default parameters specified by user: $extra_parameters"
 	cmd=$cmd" $extra_parameters"
 fi
 
-if [ -f "$cdna" ]
+if [ -f "$hints" ]
 then
-	cmd=$cmd" --genome=$fasta --species=$prefix --trainingset=$proteins --cdna=$cdna --singleCPU --threads $threads -v --useexisting"
-	echo -e "[$(date)]\tRunning autoAug.pl with cdna evidence:\n$cmd"
+#	cmd=$cmd" --genome=$fasta --species=$prefix --trainingset=$proteins --cdna=$cdna --singleCPU --threads $threads -v --useexisting"
+#	echo -e "[$(date)]\tRunning autoAug.pl with cdna evidence:\n$cmd"
+	echo -e "[$(date)]\tRunning autoAug.pl with hints:\n$cmd"
+	cmd=$cmd" --genome=$fasta --species=$prefix --trainingset=$proteins --hints=$hints --singleCPU --threads $threads -v --useexisting"
+	echo -e "[$(date)]\tRunning autoAug.pl with RNA-seq evidence:\n$cmd"
 else
 	cmd=$cmd" --genome=$fasta --species=$prefix --trainingset=$proteins --singleCPU --threads $threads -v --useexisting"
-	echo -e "[$(date)]\tRunning autoAug.pl without cdna evidence:\n$cmd"
+	echo -e "[$(date)]\tRunning autoAug.pl without hints:\n$cmd"
 fi
 $cmd
 retVal=$?

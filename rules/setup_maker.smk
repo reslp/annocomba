@@ -1,7 +1,21 @@
 
+rule setup_augustus:
+	output: 
+		augustus_ok = "bin/augustus/augustus.ok"
+	singularity:
+		config["containers"]["augustus"]
+	shell:
+		"""
+		#extract all augustus scripts from container
+		cp -rf /usr/share/augustus bin/
+		#replace autoAug.pl with local version
+		cp bin/autoAug.pl bin/augustus/scripts/
+		touch {output.augustus_ok}
+		"""
 rule setup_maker:
 	input:
 		maker_tarball = config["maker_tarball"],
+		augustus = rules.setup_augustus.output.augustus_ok
 	params:
 		repbase = config["RepbaseRepeatMaskerEdition"]
 	singularity:
@@ -33,3 +47,4 @@ rule setup_maker:
 			bash bin/setup_maker.sh {input.maker_tarball} bin 
 		fi
 	"""
+
