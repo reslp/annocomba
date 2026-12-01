@@ -1,8 +1,14 @@
+include: "ab_initio_predictions.smk"
+
 rule funannotate_predict_direct:
 	input:
 		assembly = rules.mask_repeats.output.soft,
 		gm_gtf = rules.genemark.output.gtf,
-		protein_evidence = "results/{sample}/NR_PROTEIN_EVIDENCE/nr_external_proteins.cd-hit.fasta" 
+		protein_evidence = "results/{sample}/NR_PROTEIN_EVIDENCE/nr_external_proteins.cd-hit.fasta",
+		bam = trigger_hisat2,
+		vipsania = trigger_vipsania,
+		tiberius = trigger_tiberius,
+		helixer = trigger_helixer
 	output:
 		check = "checkpoints/{sample}/FUNANNOTATE_predict-direct.done",
 		proteins = "results/{sample}/FUNANNOTATE-direct/{sample}_preds/predict_results/{sample}.gff3"
@@ -36,11 +42,38 @@ rule funannotate_predict_direct:
 		## add some echos to know what is going on
 		add_cmd=""
 		if [[ -f "{params.transcripts[ests]}" ]]; then
-			echo "Transcript evidence detected at {params.transcripts[ests]} - Will use in funannotate predict"
+			echo "[$(date)]\tTranscript evidence detected at {params.transcripts[ests]} - Will use in funannotate predict"
 			add_cmd=$add_cmd" --transcript_evidence {params.transcripts[ests]}"
 		else
-			echo "No transcript evidence detected."
+			echo "[$(date)]\tNo transcript evidence detected."
 		fi
+		
+		if [[ -f "{params.wd}/{input.bam}" ]]; then
+			echo "[$(date)]\tRNA-seq data detected at  {params.wd}/{input.bam} - Will use in funannotate predict"
+			add_cmd=$add_cmd" --rna_bam {params.wd}/{input.bam}"
+		else
+			echo "[$(date)]\tNo RNAseq data detected."
+		fi
+			
+
+		if [[ -f "{params.wd}/{input.vipsania}" ]] || [[ -f "{params.wd}/{input.helixer}" ]] || [[ -f "{params.wd}/{input.tiberius}" ]]; then
+			other_gff="--other_gff"
+			if [[ -f "{params.wd}/{input.vipsania}" ]]; then
+				echo "[$(date)]\tVipsania predictions will be considered"
+				other_gff=$other_gff" {params.wd}/{input.vipsania}:1"
+			fi
+			if [[ -f "{params.wd}/{input.helixer}" ]]; then
+				echo "[$(date)]\tHelixer predictions will be considered"
+				other_gff=$other_gff" {params.wd}/{input.helixer}:1"
+			fi
+			if [[ -f "{params.wd}/{input.tiberius}" ]]; then
+				echo "[$(date)]\tTiberius predictions will be considered"
+				other_gff=$other_gff" {params.wd}/{input.tiberius}:1"
+			fi
+		else
+			other_gff=""
+		fi
+
 		if [[ "{params.optional}" != "None" ]]
 		then
 			add_cmd=$add_cmd" {params.optional}"
@@ -50,7 +83,9 @@ rule funannotate_predict_direct:
 		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species {params.busco_seed_species} \
 		--ploidy {params.ploidy} \
 		--protein_evidence {params.wd}/data/funannotate_database/uniprot_sprot.fasta {params.wd}/results/{sample}/NR_PROTEIN_EVIDENCE/nr_external_proteins.cd-hit.fasta \
-		--genemark_gtf {params.wd}/{input.gm_gtf} $add_cmd 2>&1 | tee {params.wd}/{log}
+		--genemark_gtf {params.wd}/{input.gm_gtf} \
+		$other_gff \
+		$add_cmd 2>&1 | tee {params.wd}/{log}
 
 		##
 		touch {params.wd}/{output.check}
@@ -61,6 +96,10 @@ rule funannotate_predict_post_maker:
 	input:
 		assembly = rules.mask_repeats.output.soft,
 		gm_gtf = rules.genemark.output.gtf,
+		bam = trigger_hisat2,
+		vipsania = trigger_vipsania,
+		tiberius = trigger_tiberius,
+		helixer = trigger_helixer,
 		maker_pass2 = "checkpoints/{sample}/merge_MAKER_PASS2.ok"
 	output:
 		check = "checkpoints/{sample}/FUNANNOTATE_predict-post_maker.done",
@@ -114,15 +153,45 @@ rule funannotate_predict_post_maker:
 		cd -
 		cp -pv $AUGUSTUS_CONFIG_PATH/species/maker_{wildcards.sample}/* /data/database/trained_species/maker_{wildcards.sample}/augustus/
 
+
+		# gather gff files from previous ab initio predictions
+		if [[ -f "{params.wd}/{input.vipsania}" ]] || [[ -f "{params.wd}/{input.helixer}" ]] || [[ -f "{params.wd}/{input.tiberius}" ]]; then
+			other_gff="--other_gff"
+			if [[ -f "{params.wd}/{input.vipsania}" ]]; then
+				echo "[$(date)]\tVipsania predictions will be considered"
+				other_gff=$other_gff" {params.wd}/{input.vipsania}:1"
+			fi
+			if [[ -f "{params.wd}/{input.helixer}" ]]; then
+				echo "[$(date)]\tHelixer predictions will be considered"
+				other_gff=$other_gff" {params.wd}/{input.helixer}:1"
+			fi
+			if [[ -f "{params.wd}/{input.tiberius}" ]]; then
+				echo "[$(date)]\tTiberius predictions will be considered"
+				other_gff=$other_gff" {params.wd}/{input.tiberius}:1"
+			fi
+			if [[ -f "{params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff" ]]; then
+				echo "[$(date)]\tMAKER annotation {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff (weight: {params.maker_weight}) will be used in funannotate predict"
+				other_gff=$other_gff" {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff:{params.maker_weight}"
+			fi
+		else
+			other_gff=""
+		fi
+
 		## add some echos to know what is going on
 		add_cmd=""
-		echo "MAKER GFF detected at {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff - Will use in funannotate predict"
 		if [[ -f "{params.transcripts[ests]}" ]]; then
 			echo "Transcript evidence detected at {params.transcripts[ests]} - Will use in funannotate predict"
 			add_cmd=$add_cmd" --transcript_evidence {params.transcripts[ests]}"
 		else
 			echo "No transcript evidence detected."
 		fi
+		if [[ -f "{params.wd}/{input.bam}" ]]; then
+			echo "[$(date)]\tRNA-seq data detected at  {params.wd}/{input.bam} - Will use in funannotate predict"
+			add_cmd=$add_cmd" --rna_bam {params.wd}/{input.bam}"
+		else
+			echo "[$(date)]\tNo RNAseq data detected."
+		fi
+			
 		if [[ "{params.optional}" != "None" ]]
 		then
 			add_cmd=$add_cmd" {params.optional}"
@@ -131,9 +200,10 @@ rule funannotate_predict_post_maker:
 		funannotate predict -i {params.wd}/{input.assembly} -o {params.sample_name}_preds -s {params.sample_name} --name {params.pred_folder}_pred \
 		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species maker_{params.folder} \
 		--ploidy {params.ploidy} \
-		--other_gff {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff:{params.maker_weight} \
-		--protein_alignments {params.wd}/results/{params.sample_name}/FUNANNOTATE-direct/{params.sample_name}_preds/predict_misc/protein_alignments.gff3 \
-		--genemark_gtf {params.wd}/{input.gm_gtf} $add_cmd 2>&1 | tee {params.wd}/{log}
+		--protein_evidence {params.wd}/data/funannotate_database/uniprot_sprot.fasta {params.wd}/results/{sample}/NR_PROTEIN_EVIDENCE/nr_external_proteins.cd-hit.fasta \
+		--genemark_gtf {params.wd}/{input.gm_gtf} \
+		$other_gff \
+		$add_cmd 2>&1 | tee {params.wd}/{log}
 
 		##
 		touch {params.wd}/{output.check}
@@ -144,7 +214,11 @@ rule funannotate_predict_post_braker:
 	input:
 		assembly = rules.mask_repeats.output.soft,
 		gm_gtf = rules.genemark.output.gtf, # needs to choose as well. if braker protein get from braker, else get from genemark as usual
-		braker = decide_funannotate_post_braker_input # this needs to become the gff file
+		braker_protrna = fetch_funannotate_post_braker_protrna,
+		braker_protein = fetch_funannotate_post_braker_protein,
+		vipsania = trigger_vipsania,
+		tiberius = trigger_tiberius,
+		helixer = trigger_helixer
 	output:
 		check = "checkpoints/{sample}/FUNANNOTATE_predict-post_braker.done",
 		proteins = "results/{sample}/FUNANNOTATE-post_braker/{sample}_preds/predict_results/{sample}.gff3"
@@ -185,8 +259,27 @@ rule funannotate_predict_post_braker:
 		#copy from the original AUGUSTUS_CONFIG_PATH in the container
 		cp -rf $AUGUSTUS_CONFIG_PATH/* AUGUSTUS/config/
 		export AUGUSTUS_CONFIG_PATH=$(pwd)/AUGUSTUS/config/
-		# this is specific to braker
-		tar xfz {params.wd}/{input.braker[1]} -C $AUGUSTUS_CONFIG_PATH/
+
+
+		# this is specific to braker - we want to get the models from previous runs that were the most accurate
+		echo -ne "" > accuracies.txt
+		if [[ -f "{params.wd}/{input.braker_protein}" ]]; then
+			accuracy=$(grep "The accuracy after training" {params.wd}/results/Sparicotyle_chrysophrii/BRAKER-PROTEIN/braker.log | perl -ne 'chomp; @a=split(" "); print "$a[-1]"')
+			echo -e "protein\\t$accuracy" >> accuracies.txt
+		fi
+		if [[ -f "{params.wd}/{input.braker_protrna}" ]]; then
+			accuracy=$(grep "The accuracy after training" {params.wd}/results/Sparicotyle_chrysophrii/BRAKER-PROT-RNA/braker.log | perl -ne 'chomp; @a=split(" "); print "$a[-1]"')
+  			echo -e "protrna\\t$accuracy" >> accuracies.txt
+		fi
+		winner=$(sort -n -k 2 accuracies.txt | tail -n 1 | cut -f 1)
+		if [[ "$winner" == "protein" ]]; then
+			echo -e "Using pretrained Augustus models from previous BRAKER protein run with accuracy $(grep "protein" accuracies.txt | cut -f 2)"
+			tar xfz {params.wd}/results/{params.sample_name}/BRAKER-PROTEIN/species.tar.gz -C $AUGUSTUS_CONFIG_PATH/
+		elif [[ "$winner" == "protrna" ]]; then
+			echo -e "Using pretrained Augustus models from previous BRAKER RNA+PROTEIN run with accuracy $(grep "protrna" accuracies.txt | cut -f 2)"
+			tar xfz {params.wd}/results/{params.sample_name}/BRAKER-PROT-RNA/species.tar.gz -C $AUGUSTUS_CONFIG_PATH/
+		fi
+
 		cd $AUGUSTUS_CONFIG_PATH/species/{wildcards.sample}
 		echo -e "renaming all files"
 		for f in $(ls -1 {wildcards.sample}_*); do mv $f $(echo $f | sed "s/^{wildcards.sample}/braker_{wildcards.sample}/"); done
@@ -196,8 +289,32 @@ rule funannotate_predict_post_braker:
 		cp -pv $AUGUSTUS_CONFIG_PATH/species/braker_{wildcards.sample}/* /data/database/trained_species/braker_{wildcards.sample}/augustus/
 
 		## add some echos to know what is going on
+		other_gff="--other_gff"
+		if [[ -f "{input.braker_protein}" ]]; then
+			echo "BRAKER GFF detected at {params.wd}/{input.braker_protein} - Will use in funannotate predict"
+			other_gff=$other_gff" {params.wd}/{input.braker_protein}:{params.braker_weight}"
+		fi
+		if [[ -f "{input.braker_protrna}" ]]; then
+			echo "BRAKER GFF detected at {params.wd}/{input.braker_protrna} - Will use in funannotate predict"
+			other_gff=$other_gff" {params.wd}/{input.braker_protrna}:{params.braker_weight}"
+		fi
+		if [[ -f "{params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff" ]]; then
+			echo "MAKER GFF detected at {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff - Will use in funannotate predict"
+			other_gff=$other_gff" {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff:{params.braker_weight}"
+		fi
+		if [[ -f "{params.wd}/{input.vipsania}" ]]; then
+			echo "[$(date)]\tVipsania predictions will be considered"
+			other_gff=$other_gff" {params.wd}/{input.vipsania}:1"
+		fi
+		if [[ -f "{params.wd}/{input.helixer}" ]]; then
+			echo "[$(date)]\tHelixer predictions will be considered"
+			other_gff=$other_gff" {params.wd}/{input.helixer}:1"
+		fi
+		if [[ -f "{params.wd}/{input.tiberius}" ]]; then
+			echo "[$(date)]\tTiberius predictions will be considered"
+			other_gff=$other_gff" {params.wd}/{input.tiberius}:1"
+		fi
 		add_cmd=""
-		echo "BRAKER GFF detected at {params.wd}/{input.braker[0]} - Will use in funannotate predict"
 		if [[ -f "{params.transcripts[ests]}" ]]; then
 			echo "Transcript evidence detected at {params.transcripts[ests]} - Will use in funannotate predict"
 			add_cmd=$add_cmd" --transcript_evidence {params.transcripts[ests]}"
@@ -213,8 +330,9 @@ rule funannotate_predict_post_braker:
 		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species braker_{params.folder} \
 		--ploidy {params.ploidy} \
 		--protein_alignments {params.wd}/results/{params.sample_name}/FUNANNOTATE-direct/{params.sample_name}_preds/predict_misc/protein_alignments.gff3 \
-		--other_gff {params.wd}/{input.braker[0]}:{params.braker_weight} \
-		--genemark_gtf {params.wd}/{input.gm_gtf} $add_cmd 2>&1 | tee {params.wd}/{log}
+		--genemark_gtf {params.wd}/{input.gm_gtf} \
+		$other_gff \
+		$add_cmd 2>&1 | tee {params.wd}/{log}
 
 		##
 		touch {params.wd}/{output.check}
@@ -224,7 +342,11 @@ rule funannotate_predict_post_all:
 	input:
 		assembly = rules.mask_repeats.output.soft,
 		gm_gtf = rules.genemark.output.gtf, # needs to choose as well. if braker protein get from braker, else get from genemark as usual
-		braker = decide_funannotate_post_braker_input, # this needs to become the gff file
+		braker_protrna = fetch_funannotate_post_braker_protrna,
+		braker_protein = fetch_funannotate_post_braker_protein,
+		vipsania = trigger_vipsania,
+		tiberius = trigger_tiberius,
+		helixer = trigger_helixer,
 		maker = "checkpoints/{sample}/merge_MAKER_PASS2.ok"
 	output:
 		check = "checkpoints/{sample}/FUNANNOTATE_predict-post_all.done",
@@ -258,29 +380,87 @@ rule funannotate_predict_post_all:
 
 		cd results/{params.folder}/FUNANNOTATE-post_all
 
-		if [ -d /data/database/trained_species/all_braker_{wildcards.sample} ]; then rm -rf /data/database/trained_species/all_braker_{wildcards.sample}; fi
-		mkdir -p /data/database/trained_species/all_braker_{wildcards.sample}/augustus
-		{params.wd}/bin/initiate_trained_species.sh braker {wildcards.sample} > /data/database/trained_species/all_braker_{wildcards.sample}/info.json
+		if [ -d /data/database/trained_species/all_{wildcards.sample} ]; then rm -rf /data/database/trained_species/all_{wildcards.sample}; fi
+		mkdir -p /data/database/trained_species/all_{wildcards.sample}/augustus
+		{params.wd}/bin/initiate_trained_species.sh all {wildcards.sample} > /data/database/trained_species/all_{wildcards.sample}/info.json
 
 		#it's important that the directory has 'config' at it's base - funannotate expects that
 		mkdir -p AUGUSTUS/config
 		#copy from the original AUGUSTUS_CONFIG_PATH in the container
 		cp -rf $AUGUSTUS_CONFIG_PATH/* AUGUSTUS/config/
 		export AUGUSTUS_CONFIG_PATH=$(pwd)/AUGUSTUS/config/
-		# this is specific to braker
-		tar xfz {params.wd}/{input.braker[1]} -C $AUGUSTUS_CONFIG_PATH/
-		cd $AUGUSTUS_CONFIG_PATH/species/{wildcards.sample}
-		echo -e "renaming all files"
-		for f in $(ls -1 {wildcards.sample}_*); do mv $f $(echo $f | sed "s/^{wildcards.sample}/all_braker_{wildcards.sample}/"); done
-		for f in $(ls -1 *parameters.cfg*); do echo -e "fixing $f - replacing '{wildcards.sample}' with 'all_braker_{wildcards.sample}'"; sed -i "s/{wildcards.sample}/all_braker_{wildcards.sample}/g" $f; done
-		cd -
-		mv $AUGUSTUS_CONFIG_PATH/species/{wildcards.sample} $AUGUSTUS_CONFIG_PATH/species/all_braker_{wildcards.sample}
-		cp -pv $AUGUSTUS_CONFIG_PATH/species/all_braker_{wildcards.sample}/* /data/database/trained_species/all_braker_{wildcards.sample}/augustus/
+
+		# this is specific to braker - we want to get the models from previous runs that were the most accurate
+		echo -ne "" > accuracies.txt
+		if [[ -f "{params.wd}/{input.braker_protein}" ]]; then
+			accuracy=$(grep "The accuracy after training" {params.wd}/results/Sparicotyle_chrysophrii/BRAKER-PROTEIN/braker.log | perl -ne 'chomp; @a=split(" "); print "$a[-1]"')
+			echo -e "protein\\t$accuracy" >> accuracies.txt
+		fi
+		if [[ -f "{params.wd}/{input.braker_protrna}" ]]; then
+			accuracy=$(grep "The accuracy after training" {params.wd}/results/Sparicotyle_chrysophrii/BRAKER-PROT-RNA/braker.log | perl -ne 'chomp; @a=split(" "); print "$a[-1]"')
+  			echo -e "protrna\\t$accuracy" >> accuracies.txt
+		fi
+		if [[ -f "{params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff" ]]; then
+			cat {params.wd}/results/Sparicotyle_chrysophrii/AUGUSTUS.PASS2/summary.tsv >> accuracies.txt
+		fi
+		winner=$(sort -n -k 2 accuracies.txt | tail -n 1 | cut -f 1)
+		if [[ "$winner" == 0* ]]; then
+			# if one of the augustus-maker trained models is the best it starts with '0' (aed cutoff) - this is the MAKER route
+			echo -e "Using pretrained Augustus models from previous MAKER run (aed cutoff: $winner) with accuracy $(grep "^$winner" accuracies.txt | cut -f 2)"
+			mkdir -p AUGUSTUS/config/species/all_{wildcards.sample}
+			cp {params.wd}/results/{params.folder}/AUGUSTUS.PASS2/training_params/* AUGUSTUS/config/species/all_{wildcards.sample}/
+			
+			cd $AUGUSTUS_CONFIG_PATH/species/all_{wildcards.sample}
+			base=$(ls *_weightmatrix.txt | sed 's/_weightmatrix.txt//')
+			echo -e "renaming all files"
+			for f in $(ls -1 ); do mv $f $(echo $f | sed "s/^$base/all_{params.folder}/"); done
+			for f in $(ls -1 *parameters.cfg*); do echo -e "fixing $f - replacing '$base' with 'all_{params.folder}'"; sed -i "s/$base/all_{params.folder}/g" $f; done
+			cd -
+			cp -pv $AUGUSTUS_CONFIG_PATH/species/all_{wildcards.sample}/* /data/database/trained_species/all_{wildcards.sample}/augustus/
+		else	
+			if [[ "$winner" == "protein" ]]; then
+				echo -e "Using pretrained Augustus models from previous BRAKER protein run with accuracy $(grep "protein" accuracies.txt | cut -f 2)"
+				tar xfz {params.wd}/results/{params.sample_name}/BRAKER-PROTEIN/species.tar.gz -C $AUGUSTUS_CONFIG_PATH/
+			elif [[ "$winner" == "protrna" ]]; then
+				echo -e "Using pretrained Augustus models from previous BRAKER RNA+PROTEIN run with accuracy $(grep "protrna" accuracies.txt | cut -f 2)"
+				tar xfz {params.wd}/results/{params.sample_name}/BRAKER-PROT-RNA/species.tar.gz -C $AUGUSTUS_CONFIG_PATH/
+			fi
+			cd $AUGUSTUS_CONFIG_PATH/species/{wildcards.sample}
+			echo -e "renaming all files"
+			for f in $(ls -1 {wildcards.sample}_*); do mv $f $(echo $f | sed "s/^{wildcards.sample}/all_{wildcards.sample}/"); done
+			for f in $(ls -1 *parameters.cfg*); do echo -e "fixing $f - replacing '{wildcards.sample}' with 'all_{wildcards.sample}'"; sed -i "s/{wildcards.sample}/all_{wildcards.sample}/g" $f; done
+			cd -
+			mv $AUGUSTUS_CONFIG_PATH/species/{wildcards.sample} $AUGUSTUS_CONFIG_PATH/species/all_{wildcards.sample}
+			cp -pv $AUGUSTUS_CONFIG_PATH/species/all_{wildcards.sample}/* /data/database/trained_species/all_{wildcards.sample}/augustus/
+		fi
 
 		## add some echos to know what is going on
+		other_gff="--other_gff"
+		if [[ -f "{params.wd}/{input.braker_protein}" ]]; then
+			echo "BRAKER GFF detected at {params.wd}/{input.braker_protein} - Will use in funannotate predict"
+			other_gff=$other_gff" {params.wd}/{input.braker_protein}:{params.braker_weight}"
+		fi
+		if [[ -f "{params.wd}/{input.braker_protrna}" ]]; then
+			echo "BRAKER GFF detected at {params.wd}/{input.braker_protrna} - Will use in funannotate predict"
+			other_gff=$other_gff" {params.wd}/{input.braker_protrna}:{params.braker_weight}"
+		fi
+		if [[ -f "{params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff" ]]; then
+			echo "MAKER GFF detected at {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff - Will use in funannotate predict"
+			other_gff=$other_gff" {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff:{params.braker_weight}"
+		fi
+		if [[ -f "{params.wd}/{input.vipsania}" ]]; then
+			echo "[$(date)]\tVipsania predictions will be considered"
+			other_gff=$other_gff" {params.wd}/{input.vipsania}:1"
+		fi
+		if [[ -f "{params.wd}/{input.helixer}" ]]; then
+			echo "[$(date)]\tHelixer predictions will be considered"
+			other_gff=$other_gff" {params.wd}/{input.helixer}:1"
+		fi
+		if [[ -f "{params.wd}/{input.tiberius}" ]]; then
+			echo "[$(date)]\tTiberius predictions will be considered"
+			other_gff=$other_gff" {params.wd}/{input.tiberius}:1"
+		fi
 		add_cmd=""
-		echo "BRAKER GFF detected at {params.wd}/{input.braker[0]} - Will use in funannotate predict"
-		echo "MAKER GFF detected at {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff - Will use in funannotate predict"
 		if [[ -f "{params.transcripts[ests]}" ]]; then
 			echo "Transcript evidence detected at {params.transcripts[ests]} - Will use in funannotate predict"
 			add_cmd=$add_cmd" --transcript_evidence {params.transcripts[ests]}"
@@ -296,7 +476,7 @@ rule funannotate_predict_post_all:
 		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species all_braker_{params.folder} \
 		--ploidy {params.ploidy} \
 		--protein_evidence {params.wd}/data/funannotate_database/uniprot_sprot.fasta {params.wd}/results/{sample}/NR_PROTEIN_EVIDENCE/nr_external_proteins.cd-hit.fasta \
-		--other_gff {params.wd}/{input.braker[0]}:{params.braker_weight} {params.wd}/results/{params.sample_name}/MAKER.PASS2/{params.sample_name}.all.maker.gff:{params.maker_weight} \
+		$other_gff \
 		--genemark_gtf {params.wd}/{input.gm_gtf} $add_cmd 2>&1 | tee {params.wd}/{log}
 
 		##
