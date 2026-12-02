@@ -81,6 +81,11 @@ funannotate_predict_post_braker:
    mem: 94G
    hint: multithread
    time: "72:00:00"
+funannotate_predict_post_funannotate:
+   job-name: pred-pfunannotate
+   mem: 94G
+   hint: multithread
+   time: "72:00:00"
 funannotate_predict_post_all:
    job-name: pred-pall
    mem: 94G
@@ -94,6 +99,9 @@ tarpredict_post_braker:
    time: "24:00:00"
 tarpredict_post_all:
    job-name: tarpred-pall
+   time: "24:00:00"
+tarpredict_post_funannotate:
+   job-name: tarpred-pfunannotate
    time: "24:00:00"
 funannotate_predict_direct:
    job-name: pred-dir
