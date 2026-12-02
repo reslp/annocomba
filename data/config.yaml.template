@@ -31,14 +31,26 @@ assembly_cleanup:
 
 skip_BUSCO: 
 augustus_training_params: 
-busco_set: "metazoa_odb12" # The BUSCO set is used in the initial BUSCO run
+busco_set: "lophotrochozoa_odb12" # The BUSCO set is used in the initial BUSCO run 
+#busco_set: "metazoa_odb12" # The BUSCO set is used in the initial BUSCO run
 busco_species: "schistosoma" #this is the augustus model to start with - if no preference select "auto"
 busco_tblastn_single_core: "no"
 est_evidence_path: data/transcripts # this is the default to look for transcriptome evidence; in addition more sample specific directories can be specified in the data file
 protein_evidence_path: data/protein_evidence
 
 augustus:
-    train_augustus_options: "--optrounds 1" 
+    train_augustus_options: "--optrounds 1"
+    hints_from: "bam" #alterntiv is transcriptome (not yet implemented)
+abinitio:
+    vipsania:
+        include: True
+        model: "Other"
+    helixer:
+        include: True
+        model: "invertebrate"
+    tiberius:
+        include: True
+        model: "insecta"
 
 #BRAKER
 braker:
@@ -52,7 +64,7 @@ maker:
     maker_pass_2_options: "-fix_nucleotides"
 
 genemark:
-    gmes_petap_params: "--min_contig 1000"
+    gmes_petap_params: "--min_contig 1000" ## could also add --resume"
     skip: #"yes"
 
 
@@ -67,6 +79,9 @@ containers:
     interproscan: docker://reslp/interproscan-wrapper:5.48-83.0
     augustus: docker://chrishah/augustus:v3.3.2-parallel
     braker: docker://teambraker/braker3:v3.1.1
+    vipsania: docker://gaiusaugustus/vipsania:1.1.0
+    tiberius: docker://reslp/tiberius:2.0.5
+    helixer: docker://gglyptodon/helixer-docker:helixer_v0.3.7_cuda_12.2.2-cudnn8_1 
 
 cdhit:
     similarity: "0.98"
@@ -89,10 +104,11 @@ predict:
     threads: 48
     maker_weight: 1
     braker_weight: 1
+    funannotate_weight: 1
 #    maker_weight: 2
 #    braker_weight: 2
     additional_params: "--force"
-    predict_post: ["maker", "braker", "braker+maker"]
+    predict_post: ["maker", "braker", "funannotate", "all"]
 
 
 # funannotate annotate options
@@ -114,12 +130,16 @@ compare:
     num_orthos: 10
 
 threads:
-    genemark: 32
+    genemark: 64
     busco: 32
     cegma: 32
     repeatmodeler: 24
     repeatmasker: 32
     prepare_protein_evidence: 8
+    hisat2: 32
+    vipsania: 2
+    tiberius: 20
+    helixer: 20
     run_MAKER_PASS1: 8
     train_augustus_maker: 30
     run_MAKER_PASS2: 8
