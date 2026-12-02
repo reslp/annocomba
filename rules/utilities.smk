@@ -40,7 +40,10 @@ def targets_for_funannotate_post(sample_list):
 	if "braker" in config["predict"]["predict_post"]:
 		for s in sample_list:
 			file_list.append("checkpoints/"+s+"/FUNANNOTATE_tarpredict-post_braker.done")
-	if "braker+maker" in config["predict"]["predict_post"]:
+	if "funannotate" in config["predict"]["predict_post"]:
+		for s in sample_list:
+			file_list.append("checkpoints/"+s+"/FUNANNOTATE_tarpredict-post_funannotate.done")
+	if "all" in config["predict"]["predict_post"]:
 		for s in sample_list:
 			file_list.append("checkpoints/"+s+"/FUNANNOTATE_tarpredict-post_all.done")
 	print(file_list)
@@ -59,7 +62,9 @@ def fetch_funannotate_post_braker_protein(wildcards):
 		return "results/"+wildcards.sample+"/BRAKER-PROTEIN/braker.gff3"
 	else:
 		return []
-			
+def fetch_funannotate_post_funannotate(wildcards):			
+	print("Running funannotate post funannotate")
+	return "results/"+wildcards.sample+"/FUNANNOTATE-direct/"+wildcards.sample+"_preds/predict_results/"+wildcards.sample+".gff3"
 
 def targets_for_braker(samples):
 	sample_data = pd.read_table(samples, header=0, keep_default_na=True).set_index("sample", drop=False)
