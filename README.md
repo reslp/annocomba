@@ -1,11 +1,11 @@
-# A flexible genome annotation pipeline combining funannotate and MAKER, snakemake and singularity
+# A flexible genome annotation pipeline combining funannotate, BRAKER, MAKER, and various ab-initio predictors, using snakemake and singularity
 
 ## **Prerequisites**
 
-- Access to a Linux based HPC cluster (local execution is possible but dicouraged)
-- globally installed SLURM, SGE or TORQUE job management system.
 - globally installed singularity 3.4.1+ 
-- installed snakemake 6.0.2 (eg. in an anaconda environment)
+- Access to a Linux based HPC cluster (local execution is possible but discouraged)
+- globally installed SLURM, SGE or TORQUE job management system.
+- optional - installed snakemake __6.0.2__ (eg. in an anaconda environment), but annocomba will take of that automatically if needed
 
 ## IMPORTANT
 
@@ -14,7 +14,10 @@ Annocomba is still under developement. While everything generally works, it can 
 
 ## Getting annocomba
 
-Installing annocomba is simple. You need to clone the repository and you are good to go. While annocomba itself only has two dependencies (Singuilarity and Snakemake) there are a few additional dependencies which are required to unlock its full functionality.
+Installing annocomba is simple. You need to clone the repository and you are good to go. The only other thing that is needed is singularity.
+
+>[!TIP]
+>Upon first execution of `./annocomba` the pipeline will automatically check if singularity and snakemake are available. If snakemake is missing it will install it locally using pixi. You don't have to worry about it. 
 
 ```
 $ git clone --recursive https://github.com/reslp/annocomba.git
@@ -22,7 +25,7 @@ $ cd annocomba
 $ ./annocomba
 
 
-			     Welcome to annocomba v0.1
+			     Welcome to annocomba v0.1.2
 
 Usage: annocomba <command> <arguments>
 Commands:
@@ -39,9 +42,27 @@ Examples:
 
 ```
 
+>[!TIP]
+>If you have apptainer instead of singularity installed on your system, you'll need to run one more preparation step to patch the snakemake version annocomba is developed on.
+>`./annocomba util patch-snakemake`
+
+## Setup
+
+While annocomba itself only has two dependencies (Singuilarity and Snakemake) there are a few additional dependencies which are required to unlock its full functionality.
+
+We are working on a detailed manual page for the setup, please be patient. For now you can see if you can make sense of the instructions [here](https://github.com/reslp/annocomba/blob/master/HOWTO.setup).
 
 
 ## Rulegraph
+
+The following rulegraph shows the complete annocomba call-genes procedure with all modules switched on and all kinds of evidence (external proteins, transcripts, RNAseq data).
+```bash
+./annocomba call-genes \
+	--config-file data/config.yaml \
+	--all \
+	--verbose --dry
+```
+
 
 <img src="https://github.com/reslp/annocomba/blob/master/rulegraph.all.png" eight="500">
 
