@@ -342,7 +342,7 @@ rule funannotate_predict_post_braker:
 		funannotate predict -i {params.wd}/{input.assembly} -o {params.sample_name}_preds -s {params.sample_name} --name {params.pred_folder}_pred \
 		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species braker_{params.folder} \
 		--ploidy {params.ploidy} \
-		--protein_alignments {params.wd}/results/{params.sample_name}/FUNANNOTATE-direct/{params.sample_name}_preds/predict_misc/protein_alignments.gff3 \
+		--protein_evidence {params.wd}/data/funannotate_database/uniprot_sprot.fasta {params.wd}/results/{sample}/NR_PROTEIN_EVIDENCE/nr_external_proteins.cd-hit.fasta \
 		--genemark_gtf {params.wd}/{input.gm_gtf} \
 		$other_gff \
 		$add_cmd 2>&1 | tee {params.wd}/{log}
@@ -409,7 +409,7 @@ rule funannotate_predict_post_funannotate:
 		cd $AUGUSTUS_CONFIG_PATH/species/funannotate_{wildcards.sample}
 		echo -e "renaming all files"
 		for f in $(ls -1 $lowercase_sample\_*); do mv $f $(echo $f | sed "s/^$lowercase_sample/funannotate_{wildcards.sample}/"); done
-		for f in $(ls -1 *parameters.cfg*); do echo -e "fixing $f - replacing '$lowercase_sample' with 'funannoate_{wildcards.sample}'"; sed -i "s/$lowercase_sample/funannoate_{wildcards.sample}/g" $f; done
+		for f in $(ls -1 *parameters.cfg*); do echo -e "fixing $f - replacing '$lowercase_sample' with 'funannotate_{wildcards.sample}'"; sed -i "s/$lowercase_sample/funannotate_{wildcards.sample}/g" $f; done
 		cd -
 		cp -pv $AUGUSTUS_CONFIG_PATH/species/funannotate_{wildcards.sample}/* /data/database/trained_species/funannotate_{wildcards.sample}/augustus/
 
@@ -454,7 +454,7 @@ rule funannotate_predict_post_funannotate:
 		fi
 
 		funannotate predict -i {params.wd}/{input.assembly} -o {params.sample_name}_preds -s {params.sample_name} --name {params.pred_folder}_pred \
-		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species braker_{params.folder} \
+		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species funannotate_{params.folder} \
 		--ploidy {params.ploidy} \
 		--protein_alignments {params.wd}/results/{params.sample_name}/FUNANNOTATE-direct/{params.sample_name}_preds/predict_misc/protein_alignments.gff3 \
 		--genemark_gtf {params.wd}/{input.gm_gtf} \
@@ -620,9 +620,9 @@ rule funannotate_predict_post_all:
 		fi
 
 		funannotate predict -i {params.wd}/{input.assembly} -o {params.sample_name}_preds -s {params.sample_name} --name {params.pred_folder}_pred \
-		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species all_braker_{params.folder} \
+		--optimize_augustus --cpus {threads} --busco_db {params.busco_db} --organism {params.organism} --busco_seed_species all_{params.folder} \
 		--ploidy {params.ploidy} \
-		--protein_evidence {params.wd}/data/funannotate_database/uniprot_sprot.fasta {params.wd}/results/{sample}/NR_PROTEIN_EVIDENCE/nr_external_proteins.cd-hit.fasta \
+		--protein_alignments {params.wd}/results/{params.sample_name}/FUNANNOTATE-direct/{params.sample_name}_preds/predict_misc/protein_alignments.gff3 \
 		$other_gff \
 		--genemark_gtf {params.wd}/{input.gm_gtf} $add_cmd 2>&1 | tee {params.wd}/{log}
 
